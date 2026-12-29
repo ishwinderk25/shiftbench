@@ -49,14 +49,19 @@ def test_validator_rejects_unknown_job():
             2,
         )
 
-
 def test_validator_rejects_allocation_before_arrival():
-    job = make_job()
+    job = Job(
+        job_id="A",
+        arrival=2,
+        deadline=5,
+        energy_kwh=2,
+        max_power_kw=1,
+    )
 
     with pytest.raises(ValueError, match="outside job availability"):
         validate_schedule(
             [job],
-            {("A", -1): 1},
+            {("A", 1): 1},
             {"A": 1},
             2,
         )
