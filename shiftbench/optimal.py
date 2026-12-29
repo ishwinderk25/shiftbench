@@ -2,16 +2,18 @@
 """Exact linear-programming benchmark for ShiftBench."""
 
 import math
+from collections.abc import Sequence
 
 import numpy as np
 from scipy.optimize import linprog
 
 from shiftbench.jobs import Job
+from shiftbench.validation import validate_schedule
 
 
 def optimal(
     jobs: list[Job],
-    carbon_intensity: list[float],
+    carbon_intensity: Sequence[float],
     capacity_kwh: float,
 ) -> tuple[dict[tuple[str, int], float], dict[str, float]]:
     """Minimise total carbon-weighted energy while meeting all jobs.
@@ -24,11 +26,31 @@ def optimal(
         ValueError: If inputs are invalid or no feasible schedule exists.
     """
 
-    if not math.isfinite(capacity_kwh) or capacity_kwh <= 0:
-        raise ValueError("capacity_kwh must be finite and positive")
+    # Validate jobs.
+    if not isinstance(jobs, list):
+        raise ValueError("jobs must be a list")
+
+    if not all(isinstance(job, Job) for job in jobs):
+        raise ValueError("Every item in jobs must be a Job")
 
     if len({job.job_id for job in jobs}) != len(jobs):
         raise ValueError("job_id values must be unique")
+
+    # Validate site capacity.
+    if (
+        isinstance(capacity_kwh, bool)
+        or not isinstance(capacity_kwh, (int, float))
+        or not math.isfinite(capacity_kwh)
+        or capacity_kwh <= 0
+    ):
+        raise ValueError("capacity_kwh must be finite and positive")
+
+    # Validate carbon intensity data.
+    if not isinstance(carbon_intensity, Sequence):
+        raise ValueError("carbon_intensity must be a sequence")
+
+    if isinstance(carbon_intensity, (str, bytes)):
+        raise ValueError("carbon_intensity must contain numeric values")
 
     horizon = max((job.deadline for job in jobs), default=0)
 
@@ -38,16 +60,24 @@ def optimal(
         )
 
     if not all(
-        math.isfinite(c) and c >= 0
+        not isinstance(c, bool)
+        and isinstance(c, (int, float))
+        and math.isfinite(c)
+        and c >= 0
         for c in carbon_intensity
     ):
         raise ValueError(
             "carbon intensities must be finite and non-negative"
         )
 
+    # An empty workload has an empty valid schedule.
     if not jobs:
-        return {}, {}
+        allocation = {}
+        unmet = {}
+        validate_schedule(jobs, allocation, unmet, capacity_kwh)
+        return allocation, unmet
 
+    # Create one LP variable for each job-hour combination.
     variables = [
         (job, t)
         for job in jobs
@@ -59,6 +89,7 @@ def optimal(
         dtype=float,
     )
 
+    # Each job must receive its full energy requirement.
     A_eq = []
     b_eq = []
 
@@ -69,6 +100,7 @@ def optimal(
         ])
         b_eq.append(job.energy_kwh)
 
+    # Total allocation in each hour cannot exceed site capacity.
     A_ub = []
     b_ub = []
 
@@ -79,6 +111,7 @@ def optimal(
         ])
         b_ub.append(capacity_kwh)
 
+    # Each job's hourly allocation cannot exceed its maximum power.
     bounds = [
         (0, job.max_power_kw)
         for job, t in variables
@@ -94,6 +127,7 @@ def optimal(
         method="highs",
     )
 
+    # The LP benchmark requires a complete feasible schedule.
     if not result.success:
         raise ValueError(
             f"No feasible schedule found: {result.message}"
@@ -107,5 +141,7 @@ def optimal(
 
     unmet = {job.job_id: 0.0 for job in jobs}
 
-    return allocation, unmet
+    # Independently verify the LP's returned schedule.
+    validate_schedule(jobs, allocation, unmet, capacity_kwh)
 
+    return allocation, unmet
