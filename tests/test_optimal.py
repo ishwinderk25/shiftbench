@@ -69,12 +69,16 @@ def test_optimal_respects_job_power_limit():
 
 
 def test_optimal_rejects_infeasible_schedule():
-    job = make_job(deadline=2, energy=3, power=1)
+    job = make_job(
+        deadline=3,
+        energy=3,
+        power=2,
+    )
 
     with pytest.raises(ValueError, match="No feasible schedule"):
         optimal(
             [job],
-            [50, 100],
+            [50, 100, 150],
             capacity_kwh=1,
         )
 
