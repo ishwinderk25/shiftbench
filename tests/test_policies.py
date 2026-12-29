@@ -2,7 +2,7 @@
 import pytest
 
 from shiftbench.jobs import Job
-from shiftbench.policies import fifo, greedy
+from shiftbench.policies import fifo, greedy, threshold
 
 
 def make_job(job_id="A", arrival=0, deadline=4, energy=2, power=1):
@@ -188,4 +188,88 @@ def test_greedy_rejects_infinite_capacity():
             [make_job()],
             [100, 200, 300, 400],
             capacity_kwh=float("inf"),
+        )
+
+# THRESHOLD TESTS
+
+
+def test_threshold_schedules_only_below_or_equal_to_threshold():
+    job = make_job(deadline=3, energy=2, power=1)
+
+    allocation, unmet = threshold(
+        [job],
+        [150, 100, 80],
+        capacity_kwh=1,
+        threshold_gco2=100,
+    )
+
+    assert allocation == {
+        ("A", 1): 1,
+        ("A", 2): 1,
+    }
+    assert unmet == {"A": 0.0}
+
+
+def test_threshold_respects_job_power_limit():
+    job = make_job(deadline=3, energy=3, power=1)
+
+    allocation, unmet = threshold(
+        [job],
+        [50, 50, 50],
+        capacity_kwh=5,
+        threshold_gco2=100,
+    )
+
+    assert allocation == {
+        ("A", 0): 1,
+        ("A", 1): 1,
+        ("A", 2): 1,
+    }
+    assert unmet == {"A": 0.0}
+
+
+def test_threshold_respects_shared_capacity():
+    jobs = [
+        make_job("A", deadline=2, energy=2, power=2),
+        make_job("B", deadline=2, energy=2, power=2),
+    ]
+
+    allocation, unmet = threshold(
+        jobs,
+        [50, 50],
+        capacity_kwh=3,
+        threshold_gco2=100,
+    )
+
+    assert allocation == {
+        ("A", 0): 2,
+        ("B", 0): 1,
+        ("B", 1): 1,
+    }
+    assert unmet == {"A": 0.0, "B": 0.0}
+
+
+def test_threshold_reports_unmet_energy_when_no_hour_qualifies():
+    job = make_job(deadline=2, energy=2, power=1)
+
+    allocation, unmet = threshold(
+        [job],
+        [150, 200],
+        capacity_kwh=5,
+        threshold_gco2=100,
+    )
+
+    assert allocation == {}
+    assert unmet == {"A": 2}
+
+
+def test_threshold_rejects_negative_threshold():
+    job = make_job()
+
+    with pytest.raises(ValueError):
+        threshold(
+            [job],
+            [50, 60, 70, 80],
+            capacity_kwh=1,
+            threshold_gco2=-1,
         )
