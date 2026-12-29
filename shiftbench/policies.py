@@ -11,6 +11,7 @@ import math
 from collections.abc import Sequence
 
 from shiftbench.jobs import Job
+from shiftbench.validation import validate_schedule
 
 TOLERANCE = 1e-9
 
@@ -77,6 +78,7 @@ def fifo(
         for job in queue
     }
 
+        validate_schedule(jobs, allocation, unmet, capacity_kwh)
     return allocation, unmet
 
 
@@ -138,7 +140,7 @@ def greedy(
             remaining if remaining > TOLERANCE else 0.0
         )
 
-    return allocation, unmet
+        validate_schedule(jobs, allocation, unmet, capacity_kwh)
 
 
 
@@ -203,4 +205,11 @@ def threshold(
             remaining if remaining > TOLERANCE else 0.0
         )
 
+        validate_schedule(jobs, allocation, unmet, capacity_kwh)
     return allocation, unmet
+
+
+
+
+
+
