@@ -15,6 +15,7 @@ from shiftbench.validation import validate_schedule
 
 TOLERANCE = 1e-9
 
+
 def _validate_inputs(
     jobs: list[Job],
     capacity_kwh: float,
@@ -78,7 +79,7 @@ def fifo(
         for job in queue
     }
 
-        validate_schedule(jobs, allocation, unmet, capacity_kwh)
+    validate_schedule(jobs, allocation, unmet, capacity_kwh)
     return allocation, unmet
 
 
@@ -140,8 +141,8 @@ def greedy(
             remaining if remaining > TOLERANCE else 0.0
         )
 
-        validate_schedule(jobs, allocation, unmet, capacity_kwh)
-
+    validate_schedule(jobs, allocation, unmet, capacity_kwh)
+    return allocation, unmet
 
 
 def threshold(
@@ -205,11 +206,5 @@ def threshold(
             remaining if remaining > TOLERANCE else 0.0
         )
 
-        validate_schedule(jobs, allocation, unmet, capacity_kwh)
+    validate_schedule(jobs, allocation, unmet, capacity_kwh)
     return allocation, unmet
-
-
-
-
-
-
