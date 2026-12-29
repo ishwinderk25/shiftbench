@@ -22,6 +22,9 @@ def test_calculate_metrics():
     assert results["total_energy_kwh"] == pytest.approx(3)
     assert results["total_carbon_gco2"] == pytest.approx(400)
     assert results["wet_bulb_weighted_energy_c_kwh"] == pytest.approx(65)
+    assert results["energy_weighted_mean_wet_bulb_c"] == pytest.approx(
+        65 / 3
+    )
     assert results["unmet_energy_kwh"] == pytest.approx(1)
 
 
@@ -36,6 +39,7 @@ def test_metrics_handle_empty_allocation():
     assert results["total_energy_kwh"] == 0
     assert results["total_carbon_gco2"] == 0
     assert results["wet_bulb_weighted_energy_c_kwh"] == 0
+    assert results["energy_weighted_mean_wet_bulb_c"] is None
     assert results["unmet_energy_kwh"] == 0
 
 
