@@ -1,0 +1,131 @@
+
+"""Scheduling policies for ShiftBench.
+
+Hourly convention:
+Hour t covers [t, t + 1).
+A job may run when arrival <= t < deadline.
+One hour of execution at P kW delivers P kWh.
+"""
+
+import math
+from collections.abc import Sequence
+
+from shiftbench.jobs import Job
+
+TOLERANCE = 1e-9
+
+
+def _validate_inputs(
+    jobs: list[Job],
+    capacity_kwh: float,
+) -> None:
+    """Validate shared scheduling inputs."""
+
+    if not math.isfinite(capacity_kwh) or capacity_kwh <= 0:
+        raise ValueError("capacity_kwh must be finite and positive")
+
+    if len({job.job_id for job in jobs}) != len(jobs):
+        raise ValueError("job_id values must be unique")
+
+
+def fifo(
+    jobs: list[Job],
+    capacity_kwh: float,
+) -> tuple[dict[tuple[str, int], float], dict[str, float]]:
+    """Schedule jobs in arrival order."""
+
+    _validate_inputs(jobs, capacity_kwh)
+
+    queue = sorted(jobs, key=lambda j: (j.arrival, j.job_id))
+    remaining = {job.job_id: job.energy_kwh for job in queue}
+    allocation = {}
+
+    for t in range(max((job.deadline for job in queue), default=0)):
+        free = capacity_kwh
+
+        for job in queue:
+            if not job.arrival <= t < job.deadline:
+                continue
+
+            amount = min(
+                remaining[job.job_id],
+                job.max_power_kw,
+                free,
+            )
+
+            if amount > TOLERANCE:
+                allocation[(job.job_id, t)] = amount
+                remaining[job.job_id] -= amount
+                free -= amount
+
+    unmet = {
+        job.job_id: (
+            remaining[job.job_id]
+            if remaining[job.job_id] > TOLERANCE
+            else 0.0
+        )
+        for job in queue
+    }
+
+    return allocation, unmet
+
+
+def greedy(
+    jobs: list[Job],
+    carbon_intensity: Sequence[float],
+    capacity_kwh: float,
+) -> tuple[dict[tuple[str, int], float], dict[str, float]]:
+    """Allocate each job to its cleanest available eligible hours.
+
+    Jobs are processed in (arrival, job_id) order.
+    Equal carbon intensities are resolved in favour of earlier hours.
+
+    This is a heuristic, not a globally optimal scheduler.
+    """
+
+    _validate_inputs(jobs, capacity_kwh)
+
+    horizon = max((job.deadline for job in jobs), default=0)
+
+    if len(carbon_intensity) < horizon:
+        raise ValueError(
+            "carbon_intensity must cover every hour up to the last deadline"
+        )
+
+    if not all(
+        math.isfinite(c) and c >= 0
+        for c in carbon_intensity
+    ):
+        raise ValueError(
+            "carbon intensities must be finite and non-negative"
+        )
+
+    free = [capacity_kwh] * horizon
+    allocation = {}
+    unmet = {}
+
+    for job in sorted(jobs, key=lambda j: (j.arrival, j.job_id)):
+        remaining = job.energy_kwh
+
+        hours = sorted(
+            range(job.arrival, job.deadline),
+            key=lambda t: (carbon_intensity[t], t),
+        )
+
+        for t in hours:
+            amount = min(
+                remaining,
+                job.max_power_kw,
+                free[t],
+            )
+
+            if amount > TOLERANCE:
+                allocation[(job.job_id, t)] = amount
+                free[t] -= amount
+                remaining -= amount
+
+        unmet[job.job_id] = (
+            remaining if remaining > TOLERANCE else 0.0
+        )
+
+    return allocation, unmet
