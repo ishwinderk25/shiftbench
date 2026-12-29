@@ -13,13 +13,14 @@ def test_experiment_runs_all_four_policies():
     }
 
 
-def test_experiment_returns_all_four_metrics():
+def test_experiment_returns_all_five_metrics():
     results = run_experiment()
 
     expected_metrics = {
         "total_energy_kwh",
         "total_carbon_gco2",
         "wet_bulb_weighted_energy_c_kwh",
+        "energy_weighted_mean_wet_bulb_c",
         "unmet_energy_kwh",
     }
 
