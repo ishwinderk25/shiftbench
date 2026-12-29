@@ -79,7 +79,7 @@ def test_optimal_rejects_infeasible_schedule():
         optimal(
             [job],
             [50, 100, 150],
-            capacity_kwh=1,
+            capacity_kwh=0.5,
         )
 
 
