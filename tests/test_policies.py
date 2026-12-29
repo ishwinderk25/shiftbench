@@ -273,3 +273,71 @@ def test_threshold_rejects_negative_threshold():
             capacity_kwh=1,
             threshold_gco2=-1,
         )
+
+# SHARED INPUT VALIDATION TESTS
+
+
+def run_policy(policy, jobs, capacity):
+    """Run a policy with the inputs needed for validation tests."""
+
+    if policy is fifo:
+        return fifo(jobs, capacity)
+
+    if policy is greedy:
+        return greedy(jobs, [100, 100, 100, 100], capacity)
+
+    return threshold(
+        jobs,
+        [100, 100, 100, 100],
+        capacity,
+        threshold_gco2=100,
+    )
+
+
+@pytest.mark.parametrize("policy", [fifo, greedy, threshold])
+def test_policies_reject_non_list_jobs(policy):
+    job = make_job()
+
+    with pytest.raises(ValueError, match="jobs must be a list"):
+        run_policy(policy, (job,), 2)
+
+
+@pytest.mark.parametrize("policy", [fifo, greedy, threshold])
+def test_policies_reject_non_job_items(policy):
+    with pytest.raises(ValueError, match="Every item"):
+        run_policy(policy, ["not a job"], 2)
+
+
+@pytest.mark.parametrize("policy", [fifo, greedy, threshold])
+def test_policies_reject_duplicate_job_ids(policy):
+    jobs = [
+        make_job("A"),
+        make_job("A", arrival=1, deadline=5),
+    ]
+
+    with pytest.raises(ValueError, match="unique"):
+        run_policy(policy, jobs, 2)
+
+
+@pytest.mark.parametrize(
+    "capacity",
+    [0, -1, float("nan"), float("inf"), float("-inf"), True, "2"],
+)
+@pytest.mark.parametrize("policy", [fifo, greedy, threshold])
+def test_policies_reject_invalid_capacity(policy, capacity):
+    with pytest.raises(ValueError):
+        run_policy(policy, [make_job()], capacity)
+
+
+@pytest.mark.parametrize("policy", [fifo, greedy, threshold])
+def test_policies_accept_valid_shared_inputs(policy):
+    allocation, unmet = run_policy(
+        policy,
+        [make_job()],
+        2,
+    )
+
+    assert sum(allocation.values()) == pytest.approx(2)
+    assert unmet == {"A": 0.0}
+
+
