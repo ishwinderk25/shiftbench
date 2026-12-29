@@ -129,3 +129,68 @@ def greedy(
         )
 
     return allocation, unmet
+
+
+
+def threshold(
+    jobs: list[Job],
+    carbon_intensity: Sequence[float],
+    capacity_kwh: float,
+    threshold_gco2: float,
+) -> tuple[dict[tuple[str, int], float], dict[str, float]]:
+    """Schedule jobs only during hours below the carbon threshold.
+
+    Eligible hours are considered chronologically.
+    Jobs are processed in (arrival, job_id) order.
+    """
+
+    _validate_inputs(jobs, capacity_kwh)
+
+    if not math.isfinite(threshold_gco2) or threshold_gco2 < 0:
+        raise ValueError("threshold_gco2 must be finite and non-negative")
+
+    horizon = max((job.deadline for job in jobs), default=0)
+
+    if len(carbon_intensity) < horizon:
+        raise ValueError(
+            "carbon_intensity must cover every hour up to the last deadline"
+        )
+
+    if not all(
+        math.isfinite(c) and c >= 0
+        for c in carbon_intensity
+    ):
+        raise ValueError(
+            "carbon intensities must be finite and non-negative"
+        )
+
+    free = [capacity_kwh] * horizon
+    allocation = {}
+    unmet = {}
+
+    for job in sorted(jobs, key=lambda j: (j.arrival, j.job_id)):
+        remaining = job.energy_kwh
+
+        for t in range(job.arrival, job.deadline):
+            if carbon_intensity[t] > threshold_gco2:
+                continue
+
+            amount = min(
+                remaining,
+                job.max_power_kw,
+                free[t],
+            )
+
+            if amount > TOLERANCE:
+                allocation[(job.job_id, t)] = amount
+                free[t] -= amount
+                remaining -= amount
+
+            if remaining <= TOLERANCE:
+                break
+
+        unmet[job.job_id] = (
+            remaining if remaining > TOLERANCE else 0.0
+        )
+
+    return allocation, unmet
