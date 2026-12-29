@@ -14,15 +14,25 @@ from shiftbench.jobs import Job
 
 TOLERANCE = 1e-9
 
-
 def _validate_inputs(
     jobs: list[Job],
     capacity_kwh: float,
 ) -> None:
     """Validate shared scheduling inputs."""
 
-    if not math.isfinite(capacity_kwh) or capacity_kwh <= 0:
+    if not isinstance(jobs, list):
+        raise ValueError("jobs must be a list")
+
+    if (
+        isinstance(capacity_kwh, bool)
+        or not isinstance(capacity_kwh, (int, float))
+        or not math.isfinite(capacity_kwh)
+        or capacity_kwh <= 0
+    ):
         raise ValueError("capacity_kwh must be finite and positive")
+
+    if not all(isinstance(job, Job) for job in jobs):
+        raise ValueError("Every item in jobs must be a Job")
 
     if len({job.job_id for job in jobs}) != len(jobs):
         raise ValueError("job_id values must be unique")
