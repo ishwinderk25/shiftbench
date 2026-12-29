@@ -1,0 +1,37 @@
+
+# ShiftBench Data
+
+This folder contains the input datasets used in ShiftBench experiments.
+
+## Required datasets
+
+### 1. Carbon intensity
+
+- Variable: hourly grid carbon intensity
+- Unit: grams of CO2 equivalent per kWh (gCO2e/kWh)
+- Required field: timestamp
+- Required field: carbon_intensity
+
+### 2. Weather / water proxy
+
+- Variable: hourly wet-bulb temperature
+- Unit: degrees Celsius
+- Required field: timestamp
+- Required field: wet_bulb_c
+
+## Data requirements
+
+- Both datasets must cover the same location and time period.
+- Timestamps must be aligned to the same timezone.
+- Missing observations must be identified and documented.
+- Original downloaded data must be preserved.
+- Any cleaning or transformation must be documented.
+- Data sources, licences and retrieval dates must be recorded.
+
+## Important limitation
+
+Wet-bulb temperature is used as a stylised water-stress proxy. It does not represent measured data-centre water consumption.
+
+## Reproducibility
+
+Synthetic data used for initial testing are defined in the experiment code. Real-world datasets will be documented here before being used in research experiments.
