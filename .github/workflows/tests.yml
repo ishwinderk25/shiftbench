@@ -1,12 +1,12 @@
 
-name: ShiftBench Tests
+name: ShiftBench Tests and Experiment
 
 on:
   push:
   pull_request:
 
 jobs:
-  test:
+  test-and-experiment:
     runs-on: ubuntu-latest
 
     steps:
@@ -25,3 +25,6 @@ jobs:
 
       - name: Run tests
         run: python -m pytest -v
+
+      - name: Run synthetic experiment
+        run: python -m experiments.run_all
