@@ -1,11 +1,11 @@
 cff-version: 1.2.0
 message: "If you use ShiftBench, please cite it using the metadata below."
-title: "ShiftBench: Carbon- and Water-Aware Scheduling Simulation with Forecast Uncertainty and LP Benchmarking"
+title: "ShiftBench: A Reproducible Simulation of Carbon-Aware Data-Centre Scheduling"
 type: software
 authors:
   - family-names: Kaur
     given-names: Ishwinder
-year: 2026
+date-released: 2026-12-31
 version: 0.1.0
 license: MIT
 repository-code: "https://github.com/ishwinderk25/shiftbench"
