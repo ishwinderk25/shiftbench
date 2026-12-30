@@ -19,3 +19,35 @@ def test_rolling_horizon_handles_tight_deadline():
     )
 
     assert unmet["a"] == 0.0
+
+
+def test_rolling_horizon_is_invariant_to_job_input_order():
+    jobs = [
+        Job("A", 0, 4, energy_kwh=2, max_power_kw=1),
+        Job("B", 1, 4, energy_kwh=2, max_power_kw=1),
+        Job("C", 0, 3, energy_kwh=2, max_power_kw=1),
+    ]
+
+    reversed_jobs = list(reversed(jobs))
+
+    forecasts = [
+        [300, 100, 250, 80],
+        [300, 100, 250, 80],
+        [300, 100, 250, 80],
+        [300, 100, 250, 80],
+    ]
+
+    first_allocation, first_unmet = rolling_horizon(
+        jobs,
+        forecasts,
+        2,
+    )
+
+    second_allocation, second_unmet = rolling_horizon(
+        reversed_jobs,
+        forecasts,
+        2,
+    )
+
+    assert first_allocation == second_allocation
+    assert first_unmet == second_unmet
