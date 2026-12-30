@@ -92,3 +92,48 @@ def test_optimal_returns_empty_result_for_no_jobs():
 
     assert allocation == {}
     assert unmet == {}
+
+
+
+def test_optimal_water_exposure_range_with_carbon_tie():
+    from shiftbench.optimal import optimal_wet_bulb_exposure_range
+
+    job = make_job(
+        deadline=2,
+        energy=1,
+        power=1,
+    )
+
+    minimum, maximum = optimal_wet_bulb_exposure_range(
+        [job],
+        carbon_intensity=[100, 100],
+        wet_bulb=[20, 30],
+        capacity_kwh=1,
+    )
+
+    assert minimum == pytest.approx(20)
+    assert maximum == pytest.approx(30)
+
+
+def test_optimal_water_exposure_range_when_carbon_optimum_is_unique():
+    from shiftbench.optimal import optimal_wet_bulb_exposure_range
+
+    job = make_job(
+        deadline=2,
+        energy=1,
+        power=1,
+    )
+
+    minimum, maximum = optimal_wet_bulb_exposure_range(
+        [job],
+        carbon_intensity=[100, 200],
+        wet_bulb=[20, 30],
+        capacity_kwh=1,
+    )
+
+    assert minimum == pytest.approx(20)
+    assert maximum == pytest.approx(20)
+
+
+
+
