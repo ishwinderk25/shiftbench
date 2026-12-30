@@ -62,7 +62,7 @@ The threshold policy uses a threshold of 150 gCO2/kWh.
 - Greedy and Threshold use the actual future carbon sequence, giving them perfect information about carbon intensity.
 - The LP benchmark also uses the actual carbon sequence.
 - Rolling Horizon plans across the entire remaining scheduling horizon, then executes only the current hour's decision before replanning.
-- A schedule may leave energy unmet when a policy does not allocate enough eligible capacity. Unmet energy is reported rather than silently treated as completed work.
+- FIFO, Greedy, and Threshold report unmet energy. The LP and Rolling Horizon require a feasible workload and raise an error otherwise.
 
 These information assumptions mean that the policies do not operate under identical information conditions.
 
