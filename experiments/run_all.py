@@ -1,9 +1,10 @@
 
-"""Run a reproducible synthetic ShiftBench experiment."""
+"""Run reproducible ShiftBench scheduling and forecast experiments."""
 
 import math
 import random
 from collections.abc import Sequence
+from statistics import mean
 
 from shiftbench.jobs import Job
 from shiftbench.policies import (
@@ -21,14 +22,7 @@ def generate_carbon_forecasts(
     seed: int = 42,
     noise_scale: float = 0.10,
 ) -> list[list[float]]:
-    """Generate reproducible forecasts with increasing lead-time error.
-
-    The current hour is assumed to be known exactly.
-    Forecast uncertainty increases with the number of hours ahead.
-
-    Forecasts are full-horizon rows so they can be passed directly
-    to the rolling-horizon scheduling policy.
-    """
+    """Generate reproducible forecasts with increasing lead-time error."""
 
     if not isinstance(actual_carbon, Sequence) or isinstance(
         actual_carbon, (str, bytes)
@@ -86,24 +80,30 @@ def generate_carbon_forecasts(
     return forecasts
 
 
-def run_experiment():
-    """Run all scheduling policies on the same synthetic workload."""
+def create_workload():
+    """Create the shared synthetic workload and actual signals."""
 
-    # Synthetic workload: three deferrable batch jobs.
     jobs = [
         Job("A", arrival=0, deadline=4, energy_kwh=2, max_power_kw=1),
         Job("B", arrival=1, deadline=4, energy_kwh=2, max_power_kw=1),
         Job("C", arrival=0, deadline=3, energy_kwh=2, max_power_kw=1),
     ]
 
-    # Actual synthetic hourly signals.
     carbon_intensity = [300, 100, 250, 80]
     wet_bulb = [20, 22, 24, 26]
 
     capacity_kwh = 2
+
+    return jobs, carbon_intensity, wet_bulb, capacity_kwh
+
+
+def run_experiment():
+    """Run all five scheduling policies on one synthetic workload."""
+
+    jobs, carbon_intensity, wet_bulb, capacity_kwh = create_workload()
+
     threshold_gco2 = 150
 
-    # Generate forecasts available to the rolling-horizon policy.
     carbon_forecasts = generate_carbon_forecasts(
         carbon_intensity,
         seed=42,
@@ -144,7 +144,7 @@ def run_experiment():
     for policy_name, run_policy in policies.items():
         allocation, unmet = run_policy()
 
-        # Evaluate every policy using actual signals, not forecasts.
+        # Evaluate schedules using actual signals, never forecasts.
         results[policy_name] = calculate_metrics(
             allocation,
             unmet,
@@ -155,17 +155,113 @@ def run_experiment():
     return results
 
 
+def run_forecast_sensitivity():
+    """Test rolling-horizon performance across noise levels and seeds.
+
+    Each run is evaluated using the same actual carbon and wet-bulb
+    signals. The LP result is a perfect-information benchmark.
+    """
+
+    jobs, carbon_intensity, wet_bulb, capacity_kwh = create_workload()
+
+    noise_levels = [0.00, 0.10, 0.25, 0.50]
+    seeds = range(10)
+
+    lp_allocation, lp_unmet = optimal(
+        jobs,
+        carbon_intensity,
+        capacity_kwh,
+    )
+
+    lp_metrics = calculate_metrics(
+        lp_allocation,
+        lp_unmet,
+        carbon_intensity,
+        wet_bulb,
+    )
+
+    sensitivity_results = {}
+
+    for noise_scale in noise_levels:
+        run_metrics = []
+
+        for seed in seeds:
+            forecasts = generate_carbon_forecasts(
+                carbon_intensity,
+                seed=seed,
+                noise_scale=noise_scale,
+            )
+
+            allocation, unmet = rolling_horizon(
+                jobs,
+                forecasts,
+                capacity_kwh,
+            )
+
+            metrics = calculate_metrics(
+                allocation,
+                unmet,
+                carbon_intensity,
+                wet_bulb,
+            )
+
+            run_metrics.append(metrics)
+
+        sensitivity_results[noise_scale] = {
+            metric_name: mean(
+                run[metric_name]
+                for run in run_metrics
+                if run[metric_name] is not None
+            )
+            for metric_name in run_metrics[0]
+        }
+
+    return lp_metrics, sensitivity_results
+
+
+def print_metrics(policy_name, metrics):
+    """Print a policy's metrics clearly."""
+
+    print(f"\n{policy_name}")
+
+    for metric_name, value in metrics.items():
+        if value is None:
+            print(f"  {metric_name}: N/A")
+        else:
+            print(f"  {metric_name}: {value:.2f}")
+
+
 if __name__ == "__main__":
     experiment_results = run_experiment()
 
-    print("ShiftBench synthetic experiment")
-    print("=" * 55)
+    print("SHIFTBENCH: BASELINE EXPERIMENT")
+    print("=" * 60)
 
     for policy_name, metrics in experiment_results.items():
-        print(f"\n{policy_name}")
+        print_metrics(policy_name, metrics)
 
-        for metric_name, value in metrics.items():
-            if value is None:
-                print(f"  {metric_name}: N/A")
-            else:
-                print(f"  {metric_name}: {value:.2f}")
+    lp_metrics, sensitivity_results = run_forecast_sensitivity()
+
+    print("\n\nSHIFTBENCH: FORECAST SENSITIVITY EXPERIMENT")
+    print("=" * 60)
+
+    print("\nLP perfect-information benchmark:")
+    print(f"  Carbon emissions: {lp_metrics['total_carbon_gco2']:.2f} gCO2")
+    print(f"  Wet-bulb exposure: "
+          f"{lp_metrics['wet_bulb_weighted_energy_c_kwh']:.2f} C*kWh")
+
+    print("\nRolling Horizon averages across 10 seeds per noise level:")
+    print(
+        f"{'Noise':<12}"
+        f"{'Carbon':<15}"
+        f"{'Wet-bulb':<15}"
+        f"{'Unmet energy':<15}"
+    )
+
+    for noise_scale, metrics in sensitivity_results.items():
+        print(
+            f"{noise_scale:<12.2f}"
+            f"{metrics['total_carbon_gco2']:<15.2f}"
+            f"{metrics['wet_bulb_weighted_energy_c_kwh']:<15.2f}"
+            f"{metrics['unmet_energy_kwh']:<15.2f}"
+        )
