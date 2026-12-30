@@ -11,6 +11,7 @@ import math
 from collections.abc import Sequence
 
 from shiftbench.jobs import Job
+from shiftbench.optimal import optimal
 from shiftbench.validation import validate_schedule
 
 TOLERANCE = 1e-9
@@ -208,3 +209,114 @@ def threshold(
 
     validate_schedule(jobs, allocation, unmet, capacity_kwh)
     return allocation, unmet
+
+
+def rolling_horizon(
+    jobs: list[Job],
+    carbon_forecasts: Sequence[Sequence[float]],
+    capacity_kwh: float,
+) -> tuple[dict[tuple[str, int], float], dict[str, float]]:
+    """Schedule using updated forecasts and repeated LP optimisation.
+
+    At each hour, use the latest forecast to plan over the remaining
+    horizon, execute only the current hour, and then replan.
+    """
+
+    _validate_inputs(jobs, capacity_kwh)
+
+    if not isinstance(carbon_forecasts, Sequence):
+        raise ValueError("carbon_forecasts must be a sequence")
+
+    if isinstance(carbon_forecasts, (str, bytes)):
+        raise ValueError("carbon_forecasts must contain forecast rows")
+
+    horizon = max((job.deadline for job in jobs), default=0)
+
+    if len(carbon_forecasts) < horizon:
+        raise ValueError(
+            "carbon_forecasts must contain one row per decision hour"
+        )
+
+    for forecast in carbon_forecasts[:horizon]:
+        if not isinstance(forecast, Sequence) or isinstance(
+            forecast, (str, bytes)
+        ):
+            raise ValueError("Each forecast row must be a sequence")
+
+        if len(forecast) < horizon:
+            raise ValueError(
+                "Each forecast must cover the complete scheduling horizon"
+            )
+
+        if not all(
+            not isinstance(value, bool)
+            and isinstance(value, (int, float))
+            and math.isfinite(value)
+            and value >= 0
+            for value in forecast
+        ):
+            raise ValueError(
+                "Forecast carbon values must be finite and non-negative"
+            )
+
+    remaining = {
+        job.job_id: job.energy_kwh
+        for job in jobs
+    }
+
+    allocation = {}
+
+    for current_hour in range(horizon):
+
+        # Include unfinished jobs, including jobs arriving later.
+        planning_jobs = []
+
+        for job in jobs:
+            if (
+                job.deadline > current_hour
+                and remaining[job.job_id] > TOLERANCE
+            ):
+                planning_jobs.append(
+                    Job(
+                        job_id=job.job_id,
+                        arrival=max(job.arrival, current_hour),
+                        deadline=job.deadline,
+                        energy_kwh=remaining[job.job_id],
+                        max_power_kw=job.max_power_kw,
+                    )
+                )
+
+        if not planning_jobs:
+            continue
+
+        # Re-optimise using the forecast available at this hour.
+        planned_allocation, _ = optimal(
+            planning_jobs,
+            carbon_forecasts[current_hour],
+            capacity_kwh,
+        )
+
+        # Commit only this hour's planned allocations.
+        for job in planning_jobs:
+            amount = planned_allocation.get(
+                (job.job_id, current_hour),
+                0.0,
+            )
+
+            if amount > TOLERANCE:
+                allocation[(job.job_id, current_hour)] = amount
+                remaining[job.job_id] -= amount
+
+    unmet = {
+        job.job_id: (
+            remaining[job.job_id]
+            if remaining[job.job_id] > TOLERANCE
+            else 0.0
+        )
+        for job in jobs
+    }
+
+    validate_schedule(jobs, allocation, unmet, capacity_kwh)
+
+    return allocation, unmet
+
