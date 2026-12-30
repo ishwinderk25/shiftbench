@@ -155,20 +155,30 @@ def run_experiment():
     return results
 
 
-def run_forecast_sensitivity():
+def run_forecast_sensitivity(n_seeds: int = 10):
     """Measure rolling-horizon performance across noise levels and seeds.
+
+    The default sample size is kept small for automated tests.
+    The published experiment explicitly requests 5,000 seeds.
 
     Each run is evaluated using the same actual carbon and wet-bulb
     signals. The LP result is a perfect-information benchmark.
 
     Carbon standard deviation is the sample standard deviation
-    across the ten selected random seeds.
+    across the selected random seeds.
     """
+
+    if (
+        isinstance(n_seeds, bool)
+        or not isinstance(n_seeds, int)
+        or n_seeds < 2
+    ):
+        raise ValueError("n_seeds must be an integer of at least 2")
 
     jobs, carbon_intensity, wet_bulb, capacity_kwh = create_workload()
 
     noise_levels = [0.00, 0.10, 0.25, 0.50]
-    seeds = range(10)
+    seeds = range(n_seeds)
 
     lp_allocation, lp_unmet = optimal(
         jobs,
@@ -258,19 +268,29 @@ if __name__ == "__main__":
     for policy_name, metrics in experiment_results.items():
         print_metrics(policy_name, metrics)
 
-    lp_metrics, sensitivity_results = run_forecast_sensitivity()
+    # The full published sensitivity experiment uses 5,000 seeds.
+    n_seeds = 5000
+
+    lp_metrics, sensitivity_results = run_forecast_sensitivity(
+        n_seeds=n_seeds
+    )
 
     print("\n\nSHIFTBENCH: FORECAST SENSITIVITY EXPERIMENT")
     print("=" * 60)
 
     print("\nLP perfect-information benchmark:")
     print(f"  Carbon emissions: {lp_metrics['total_carbon_gco2']:.2f} gCO2")
+
     print(
         f"  Wet-bulb exposure: "
         f"{lp_metrics['wet_bulb_weighted_energy_c_kwh']:.2f} C*kWh"
     )
 
-    print("\nRolling Horizon results across 10 seeds per noise level:")
+    print(
+        f"\nRolling Horizon results across {n_seeds:,} seeds "
+        "per noise level:"
+    )
+
     print(
         f"{'Noise':<10}"
         f"{'Mean CO2':<12}"
