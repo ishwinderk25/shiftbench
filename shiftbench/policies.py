@@ -220,6 +220,9 @@ def rolling_horizon(
 
     At each hour, use the latest forecast to plan over the remaining
     horizon, execute only the current hour, and then replan.
+
+    Jobs are sorted by (arrival, job_id) to ensure consistent LP
+    variable ordering regardless of the caller's input order.
     """
 
     _validate_inputs(jobs, capacity_kwh)
@@ -259,19 +262,22 @@ def rolling_horizon(
                 "Forecast carbon values must be finite and non-negative"
             )
 
+    ordered_jobs = sorted(
+        jobs,
+        key=lambda job: (job.arrival, job.job_id),
+    )
+
     remaining = {
         job.job_id: job.energy_kwh
-        for job in jobs
+        for job in ordered_jobs
     }
 
     allocation = {}
 
     for current_hour in range(horizon):
-
-        # Include unfinished jobs, including jobs arriving later.
         planning_jobs = []
 
-        for job in jobs:
+        for job in ordered_jobs:
             if (
                 job.deadline > current_hour
                 and remaining[job.job_id] > TOLERANCE
@@ -289,14 +295,12 @@ def rolling_horizon(
         if not planning_jobs:
             continue
 
-        # Re-optimise using the forecast available at this hour.
         planned_allocation, _ = optimal(
             planning_jobs,
             carbon_forecasts[current_hour],
             capacity_kwh,
         )
 
-        # Commit only this hour's planned allocations.
         for job in planning_jobs:
             amount = planned_allocation.get(
                 (job.job_id, current_hour),
@@ -313,10 +317,9 @@ def rolling_horizon(
             if remaining[job.job_id] > TOLERANCE
             else 0.0
         )
-        for job in jobs
+        for job in ordered_jobs
     }
 
     validate_schedule(jobs, allocation, unmet, capacity_kwh)
 
     return allocation, unmet
-
