@@ -1,90 +1,147 @@
+
 # ShiftBench
 
-**Carbon- and water-aware scheduling simulation with forecast uncertainty and LP benchmarking.**
+**A reproducible simulation of carbon-aware data-centre scheduling under forecast uncertainty, with a wet-bulb proxy evaluation and linear-programming benchmark.**
 
-ShiftBench is a reproducible Python simulation that investigates how scheduling flexible data-centre workloads can affect carbon emissions and a stylised water-related proxy under different carbon signals and forecast uncertainty.
+ShiftBench is a Python research software project that compares scheduling policies for a small, synthetic data-centre workload. It examines operational carbon outcomes under different scheduling strategies and forecast-noise scenarios. It also evaluates a stylised wet-bulb-temperature-related exposure metric.
+
+The project is designed for reproducibility and transparent comparison. It does not use real data-centre operational data.
 
 ## Research questions
 
-1. How does workload scheduling flexibility affect operational carbon emissions?
-2. How does forecast uncertainty affect the performance of rolling-horizon scheduling?
-3. Can carbon-aware scheduling produce different outcomes for a water-related environmental proxy?
+This version investigates:
+
+1. How do different scheduling policies perform on the defined synthetic workload?
+2. How does increasing carbon-forecast uncertainty affect rolling-horizon scheduling performance?
+3. How do the schedules compare under a stylised wet-bulb-temperature-related exposure metric?
+
+The current workload is fixed. This release does not test how changing workload flexibility affects outcomes.
 
 ## Scheduling policies
 
-ShiftBench compares five approaches:
+Five approaches are implemented:
 
-- **FIFO:** schedules jobs in first-in, first-out order.
-- **Greedy:** prioritises the available hours with the lowest carbon intensity.
-- **Threshold:** schedules jobs only when carbon intensity is at or below a specified threshold.
-- **Rolling Horizon:** repeatedly optimises the near-term schedule using forecasts, then executes the current-hour decision.
-- **Linear Programming (LP):** calculates a perfect-information benchmark using the actual carbon signal.
+- **FIFO:** schedules jobs in arrival order.
+- **Greedy:** assigns jobs to their cleanest eligible hours, using the actual carbon signal.
+- **Threshold:** schedules jobs only during hours at or below a specified carbon threshold, using the actual carbon signal.
+- **Rolling Horizon:** repeatedly solves a linear-programming scheduling problem using the latest available carbon forecast.
+- **LP benchmark:** solves the scheduling problem using the actual carbon signal across the full horizon.
 
-## Metrics
+The LP benchmark represents a perfect-information comparison, not a forecast-based operational policy.
 
-The simulation reports:
+## Experimental setup
 
-- Total energy delivered (kWh).
-- Total carbon emissions (gCO₂).
-- Wet-bulb-temperature-weighted energy exposure (°C·kWh).
-- Energy-weighted mean wet-bulb temperature (°C).
-- Unmet workload energy (kWh).
+The baseline experiment uses three synthetic jobs over a four-hour scheduling horizon.
 
-The wet-bulb metrics are stylised environmental proxies. They do **not** represent measured water consumption or water withdrawal.
+| Job | Arrival hour | Deadline | Energy (kWh) | Maximum power (kW) |
+|---|---:|---:|---:|---:|
+| A | 0 | 4 | 2 | 1 |
+| B | 1 | 4 | 2 | 1 |
+| C | 0 | 3 | 2 | 1 |
 
-## Forecast uncertainty experiment
+Site capacity is 2 kWh per hour.
 
-Rolling-horizon performance is evaluated at four forecast-noise levels:
+The carbon-intensity sequence is:
+
+`[300, 100, 250, 80]` gCO2/kWh.
+
+The wet-bulb-temperature sequence is:
+
+`[20, 22, 24, 26]` °C.
+
+The threshold policy uses a threshold of 150 gCO2/kWh.
+
+### Scheduling assumptions
+
+- Hour `t` represents the interval `[t, t + 1)`.
+- A job can run when `arrival <= t < deadline`.
+- Deadlines are exclusive: a job cannot execute during its deadline hour.
+- One hour of execution at 1 kW delivers 1 kWh.
+- All jobs and their arrival times are known to every policy from the start.
+- Rolling Horizon knows the current hour's carbon intensity exactly and uses forecasts for future hours.
+- Greedy and Threshold use the actual future carbon sequence, giving them perfect information about carbon intensity.
+- The LP benchmark also uses the actual carbon sequence.
+- Rolling Horizon plans across the entire remaining scheduling horizon, then executes only the current hour's decision before replanning.
+- A schedule may leave energy unmet when a policy does not allocate enough eligible capacity. Unmet energy is reported rather than silently treated as completed work.
+
+These information assumptions mean that the policies do not operate under identical information conditions.
+
+## Forecast uncertainty
+
+Rolling Horizon uses synthetic forecasts generated with a seeded random-number generator.
+
+The experiment considers noise-scale settings:
 
 - 0.00
 - 0.10
 - 0.25
 - 0.50
 
-Each level is evaluated across ten deterministic random seeds. Forecast errors increase with forecast lead time. The experiments use synthetic forecasts and are not calibrated against real operational forecast errors.
+For a future hour at lead time `L`, the forecast is generated using a multiplicative Gaussian error with standard deviation:
 
-Schedules are evaluated using the actual carbon and wet-bulb signals, not the forecasts.
+`noise_scale × L`
 
-## Baseline experiment
+The current hour is treated as known exactly.
 
-The baseline experiment compares all five scheduling approaches on a shared synthetic workload.
+Forecast values are clipped at zero, so the resulting error distribution can be positively biased. The forecast model is synthetic and is not calibrated against real-world forecasting errors.
 
-The LP benchmark has perfect information about the actual carbon signal. Rolling Horizon uses forecasts, so this comparison involves different information assumptions.
+Schedules are evaluated against the actual carbon-intensity sequence, not their forecasts.
+
+## Metrics
+
+ShiftBench reports:
+
+- **Total energy (kWh):** energy delivered by the schedule.
+- **Total carbon (gCO2):** operational carbon calculated from delivered energy and carbon intensity.
+- **Wet-bulb weighted energy exposure (°C·kWh):** a stylised temperature-related exposure proxy.
+- **Energy-weighted mean wet-bulb temperature (°C):** average wet-bulb temperature weighted by delivered energy.
+- **Unmet energy (kWh):** workload energy not delivered by its deadline.
+
+The wet-bulb metrics are not measurements or estimates of actual water consumption. They are included as a simplified environmental proxy.
+
+Carbon results should be interpreted alongside delivered and unmet energy. A policy that leaves work unfinished should not be treated as directly comparable to one that completes the workload.
+
+## LP benchmark and interpretation
+
+The LP benchmark minimises carbon emissions for the defined workload under the scheduling constraints and actual carbon-intensity sequence.
+
+It provides a perfect-information reference for the carbon objective. Rolling Horizon uses forecasts instead, while Greedy and Threshold also use the actual future carbon sequence.
+
+The comparison therefore illustrates policy behaviour under the stated information assumptions; it is not a controlled comparison in which every policy receives identical information.
 
 ## Reproducibility
 
 The project uses Python, NumPy, SciPy, and pytest.
 
-The automated test suite runs through GitHub Actions. The workflow also executes the synthetic experiments.
-
-To run the tests locally:
+Run the tests from the repository root:
 
 ```bash
-python -m pip install pytest numpy scipy
 python -m pytest -v
 ```
 
-To run the experiments:
+Run the experiment:
 
 ```bash
 python -m experiments.run_all
 ```
 
+The forecast experiments use fixed random seeds so that results can be reproduced.
+
 ## Limitations
 
-- The workload is small and synthetic.
-- The simulation represents one stylised data-centre site.
-- Forecast errors are artificially generated rather than empirically calibrated.
-- The LP benchmark uses perfect information, unlike the forecast-based rolling-horizon policy.
-- The wet-bulb exposure metric is a proxy, not a direct measure of water consumption.
-- Results should not be interpreted as evidence of performance in real data-centre operations.
+- The workload is small, synthetic, and fixed.
+- The experiment represents one stylised data-centre site.
+- Forecast errors are artificial and not empirically calibrated.
+- Forecast clipping at zero can introduce positive bias.
+- Job arrivals are assumed to be known in advance.
+- Greedy, Threshold, and the LP benchmark use actual future carbon values.
+- The wet-bulb sequence is stylised and does not represent measured site conditions or water consumption.
+- The results should not be generalised to real data-centre operations without further validation.
 
 ## Project status
 
-ShiftBench is being developed as a reproducible research and computational simulation project.
-
-**Current development target:** v0.1
+ShiftBench is being prepared for its initial `v0.1.0` release.
 
 ## License
 
-See [LICENSE](LICENSE).
+This project is released under the MIT License. See [LICENSE](LICENSE).
