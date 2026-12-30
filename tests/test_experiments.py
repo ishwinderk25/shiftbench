@@ -2,6 +2,7 @@
 from experiments.run_all import (
     generate_carbon_forecasts,
     run_experiment,
+    run_forecast_sensitivity,
 )
 
 
@@ -81,3 +82,59 @@ def test_forecasts_cover_the_complete_horizon():
 
     for forecast in forecasts:
         assert len(forecast) == len(actual)
+
+
+def test_sensitivity_returns_all_four_noise_levels():
+    lp_metrics, sensitivity = run_forecast_sensitivity()
+
+    assert set(sensitivity) == {
+        0.00,
+        0.10,
+        0.25,
+        0.50,
+    }
+
+
+def test_sensitivity_returns_all_five_metrics():
+    lp_metrics, sensitivity = run_forecast_sensitivity()
+
+    expected_metrics = {
+        "total_energy_kwh",
+        "total_carbon_gco2",
+        "wet_bulb_weighted_energy_c_kwh",
+        "energy_weighted_mean_wet_bulb_c",
+        "unmet_energy_kwh",
+    }
+
+    assert set(lp_metrics) == expected_metrics
+
+    for results in sensitivity.values():
+        assert set(results) == expected_metrics
+
+
+def test_sensitivity_experiment_is_reproducible():
+    first_lp, first_sensitivity = run_forecast_sensitivity()
+    second_lp, second_sensitivity = run_forecast_sensitivity()
+
+    assert first_lp == second_lp
+    assert first_sensitivity == second_sensitivity
+
+
+def test_all_sensitivity_runs_complete_the_workload():
+    lp_metrics, sensitivity = run_forecast_sensitivity()
+
+    assert lp_metrics["unmet_energy_kwh"] < 1e-9
+
+    for results in sensitivity.values():
+        assert results["unmet_energy_kwh"] < 1e-9
+        assert abs(results["total_energy_kwh"] - 6.0) < 1e-9
+
+
+def test_perfect_forecasts_match_lp_carbon_benchmark():
+    lp_metrics, sensitivity = run_forecast_sensitivity()
+
+    assert abs(
+        sensitivity[0.00]["total_carbon_gco2"]
+        - lp_metrics["total_carbon_gco2"]
+    ) < 1e-6
+
