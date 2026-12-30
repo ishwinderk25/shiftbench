@@ -57,7 +57,12 @@ class Job:
             self.deadline - self.arrival
         ) * self.max_power_kw
 
-        if self.energy_kwh > available_energy:
+        if self.energy_kwh > available_energy and not math.isclose(
+            self.energy_kwh,
+            available_energy,
+            rel_tol=1e-9,
+            abs_tol=1e-9,
+        ):
             raise ValueError(
                 "Job requires more energy than its "
                 "available time and power allow."
