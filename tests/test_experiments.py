@@ -1,14 +1,18 @@
 
-from experiments.run_all import run_experiment
+from experiments.run_all import (
+    generate_carbon_forecasts,
+    run_experiment,
+)
 
 
-def test_experiment_runs_all_four_policies():
+def test_experiment_runs_all_five_policies():
     results = run_experiment()
 
     assert set(results) == {
         "FIFO",
         "Greedy",
         "Threshold",
+        "Rolling Horizon",
         "LP",
     }
 
@@ -39,3 +43,41 @@ def test_experiment_is_reproducible():
     second_run = run_experiment()
 
     assert first_run == second_run
+
+
+def test_forecast_generation_is_reproducible():
+    actual = [300, 100, 250, 80]
+
+    first = generate_carbon_forecasts(actual, seed=42)
+    second = generate_carbon_forecasts(actual, seed=42)
+
+    assert first == second
+
+
+def test_forecasts_know_the_current_hour():
+    actual = [300, 100, 250, 80]
+
+    forecasts = generate_carbon_forecasts(actual, seed=42)
+
+    for hour in range(len(actual)):
+        assert forecasts[hour][hour] == actual[hour]
+
+
+def test_forecasts_have_non_negative_values():
+    actual = [300, 100, 250, 80]
+
+    forecasts = generate_carbon_forecasts(actual, seed=42)
+
+    for forecast in forecasts:
+        assert all(value >= 0 for value in forecast)
+
+
+def test_forecasts_cover_the_complete_horizon():
+    actual = [300, 100, 250, 80]
+
+    forecasts = generate_carbon_forecasts(actual, seed=42)
+
+    assert len(forecasts) == len(actual)
+
+    for forecast in forecasts:
+        assert len(forecast) == len(actual)
