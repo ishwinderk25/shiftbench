@@ -3,7 +3,7 @@
 
 **A reproducible simulation of carbon-aware data-centre scheduling under forecast uncertainty, with a wet-bulb proxy evaluation and linear-programming benchmark.**
 
-ShiftBench is a Python research software project that compares scheduling policies for a small, synthetic data-centre workload. It examines operational carbon outcomes under different scheduling strategies and forecast-noise scenarios. It also evaluates a stylised wet-bulb-temperature-related exposure metric.
+ShiftBench is a Python research software project comparing scheduling policies for a small, synthetic data-centre workload. It examines operational carbon outcomes under different scheduling strategies and forecast-noise scenarios. It also evaluates a stylised wet-bulb-temperature-related exposure metric.
 
 The project is designed for reproducibility and transparent comparison. It does not use real data-centre operational data.
 
@@ -13,7 +13,7 @@ This version investigates:
 
 1. How do different scheduling policies perform on the defined synthetic workload?
 2. How does increasing carbon-forecast uncertainty affect rolling-horizon scheduling performance?
-3. How do the schedules compare under a stylised wet-bulb-temperature-related exposure metric?
+3. How do the resulting schedules compare under a stylised wet-bulb-temperature-related exposure metric?
 
 The current workload is fixed. This release does not test how changing workload flexibility affects outcomes.
 
@@ -70,7 +70,7 @@ These information assumptions mean that the policies do not operate under identi
 
 Rolling Horizon uses synthetic forecasts generated with a seeded random-number generator.
 
-The experiment considers noise-scale settings:
+The experiment considers four noise-scale settings:
 
 - 0.00
 - 0.10
@@ -87,6 +87,35 @@ Forecast values are clipped at zero, so the resulting error distribution can be 
 
 Schedules are evaluated against the actual carbon-intensity sequence, not their forecasts.
 
+## Forecast sensitivity results
+
+The sensitivity experiment uses **5,000 random seeds per noise level**.
+
+The LP perfect-information benchmark produces 860.00 gCO2 for the defined workload.
+
+| Forecast noise | Mean carbon (gCO2) | Std. dev. (gCO2) | Minimum (gCO2) | Maximum (gCO2) | Mean wet-bulb exposure (°C·kWh) | Mean unmet energy (kWh) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.00 | 860.00 | 0.00 | 860.00 | 860.00 | 144.00 | 0.00 |
+| 0.10 | 876.12 | 36.78 | 860.00 | 960.00 | 142.71 | 0.00 |
+| 0.25 | 895.36 | 51.05 | 860.00 | 1260.00 | 141.25 | 0.00 |
+| 0.50 | 916.72 | 82.49 | 860.00 | 1260.00 | 140.50 | 0.00 |
+
+Standard deviations are sample standard deviations across the 5,000 runs at each noise level.
+
+### Interpretation
+
+For this fixed synthetic workload:
+
+- At zero forecast noise, Rolling Horizon matches the LP benchmark at 860.00 gCO2.
+- Mean carbon emissions increase as the forecast-noise setting increases.
+- The standard deviation also increases, indicating greater variability in outcomes.
+- The maximum observed carbon outcome reaches 1,260.00 gCO2 at noise levels 0.25 and 0.50.
+- Mean unmet energy remains zero across all four noise levels.
+
+These findings illustrate how forecast uncertainty can affect scheduling outcomes in this particular simulation. They should not be interpreted as estimates of real-world data-centre performance.
+
+The wet-bulb exposure values are reported as a separate stylised proxy. They do not demonstrate reduced water consumption or establish a general carbon-water trade-off.
+
 ## Metrics
 
 ShiftBench reports:
@@ -97,7 +126,7 @@ ShiftBench reports:
 - **Energy-weighted mean wet-bulb temperature (°C):** average wet-bulb temperature weighted by delivered energy.
 - **Unmet energy (kWh):** workload energy not delivered by its deadline.
 
-The wet-bulb metrics are not measurements or estimates of actual water consumption. They are included as a simplified environmental proxy.
+The wet-bulb metrics are not measurements or estimates of actual water consumption.
 
 Carbon results should be interpreted alongside delivered and unmet energy. A policy that leaves work unfinished should not be treated as directly comparable to one that completes the workload.
 
@@ -111,21 +140,27 @@ The comparison therefore illustrates policy behaviour under the stated informati
 
 ## Reproducibility
 
-The project uses Python, NumPy, SciPy, and pytest.
+The project uses Python 3.12, NumPy, SciPy, and pytest.
 
-Run the tests from the repository root:
+Install the pinned dependencies from the repository root:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Run the tests:
 
 ```bash
 python -m pytest -v
 ```
 
-Run the experiment:
+Run the baseline and full forecast sensitivity experiment:
 
 ```bash
 python -m experiments.run_all
 ```
 
-The forecast experiments use fixed random seeds so that results can be reproduced.
+The full forecast sensitivity experiment uses 5,000 seeds per noise level. Fixed seeds make the results reproducible.
 
 ## Limitations
 
@@ -140,7 +175,7 @@ The forecast experiments use fixed random seeds so that results can be reproduce
 
 ## Project status
 
-ShiftBench is being prepared for its initial `v0.1.0` release.
+ShiftBench v0.1.0.
 
 ## License
 
