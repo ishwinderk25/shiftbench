@@ -1,26 +1,32 @@
+
 # Changelog
 
-All notable changes to ShiftBench are documented in this file.
+All notable changes to ShiftBench are documented here.
 
 ## [0.1.0] - 2026-12-31
 
 ### Added
+- Five scheduling approaches: FIFO, Greedy, Threshold, Rolling Horizon, and an LP benchmark.
+- Shared job and schedule validation.
+- Carbon-emissions and wet-bulb-related exposure metrics.
+- Synthetic workload and carbon-intensity experiment.
+- Reproducible carbon-forecast generation with configurable forecast uncertainty.
+- Forecast sensitivity experiment using 5,000 random seeds per noise level.
+- Automated regression and validation tests.
+- GitHub Actions workflow for testing and experiment execution.
+- Pinned Python dependencies.
 
-- Synthetic workload generation for reproducible scheduling experiments.
-- FIFO scheduling policy.
-- Greedy carbon-aware scheduling policy.
-- Carbon-threshold scheduling policy.
-- Rolling-horizon scheduling with forecast uncertainty.
-- Linear programming benchmark using perfect information.
-- Energy, carbon, unmet-workload and wet-bulb exposure metrics.
-- Forecast sensitivity experiments across four noise levels and ten random seeds.
-- Automated tests using pytest.
-- GitHub Actions workflow for automated testing and experiment execution.
-- Project documentation and software citation metadata.
-
-### Notes
-
-- Experiments use a small synthetic workload.
-- Forecast errors are artificially generated and are not calibrated against operational data.
+### Methodological scope
+- Fixed synthetic workload with three jobs and a four-hour horizon.
+- Rolling Horizon uses updated forecasts and repeated LP optimisation.
+- LP benchmark uses the actual carbon-intensity sequence.
 - Wet-bulb exposure is a stylised proxy, not a measurement of water consumption.
-- Results are intended as an initial reproducible simulation, not as evidence of real-world data-centre performance.
+
+### Limitations
+- No real data-centre operational dataset is included.
+- Forecast errors are synthetic and not empirically calibrated.
+- The workload and wet-bulb sequence are fixed.
+- Scheduling policies do not all have identical information.
+
+### License
+- MIT License.
