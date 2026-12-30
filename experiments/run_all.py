@@ -4,7 +4,7 @@
 import math
 import random
 from collections.abc import Sequence
-from statistics import mean
+from statistics import mean, stdev
 
 from shiftbench.jobs import Job
 from shiftbench.policies import (
@@ -156,10 +156,13 @@ def run_experiment():
 
 
 def run_forecast_sensitivity():
-    """Test rolling-horizon performance across noise levels and seeds.
+    """Measure rolling-horizon performance across noise levels and seeds.
 
     Each run is evaluated using the same actual carbon and wet-bulb
     signals. The LP result is a perfect-information benchmark.
+
+    Carbon standard deviation is the sample standard deviation
+    across the ten selected random seeds.
     """
 
     jobs, carbon_intensity, wet_bulb, capacity_kwh = create_workload()
@@ -207,13 +210,28 @@ def run_forecast_sensitivity():
 
             run_metrics.append(metrics)
 
+        carbon_values = [
+            run["total_carbon_gco2"]
+            for run in run_metrics
+        ]
+
         sensitivity_results[noise_scale] = {
-            metric_name: mean(
-                run[metric_name]
+            "mean_carbon_gco2": mean(carbon_values),
+            "std_carbon_gco2": stdev(carbon_values),
+            "min_carbon_gco2": min(carbon_values),
+            "max_carbon_gco2": max(carbon_values),
+            "mean_wet_bulb_exposure_c_kwh": mean(
+                run["wet_bulb_weighted_energy_c_kwh"]
                 for run in run_metrics
-                if run[metric_name] is not None
-            )
-            for metric_name in run_metrics[0]
+            ),
+            "mean_unmet_energy_kwh": mean(
+                run["unmet_energy_kwh"]
+                for run in run_metrics
+            ),
+            "mean_total_energy_kwh": mean(
+                run["total_energy_kwh"]
+                for run in run_metrics
+            ),
         }
 
     return lp_metrics, sensitivity_results
@@ -247,21 +265,29 @@ if __name__ == "__main__":
 
     print("\nLP perfect-information benchmark:")
     print(f"  Carbon emissions: {lp_metrics['total_carbon_gco2']:.2f} gCO2")
-    print(f"  Wet-bulb exposure: "
-          f"{lp_metrics['wet_bulb_weighted_energy_c_kwh']:.2f} C*kWh")
-
-    print("\nRolling Horizon averages across 10 seeds per noise level:")
     print(
-        f"{'Noise':<12}"
-        f"{'Carbon':<15}"
-        f"{'Wet-bulb':<15}"
-        f"{'Unmet energy':<15}"
+        f"  Wet-bulb exposure: "
+        f"{lp_metrics['wet_bulb_weighted_energy_c_kwh']:.2f} C*kWh"
+    )
+
+    print("\nRolling Horizon results across 10 seeds per noise level:")
+    print(
+        f"{'Noise':<10}"
+        f"{'Mean CO2':<12}"
+        f"{'Std CO2':<12}"
+        f"{'Min CO2':<12}"
+        f"{'Max CO2':<12}"
+        f"{'Mean WB':<12}"
+        f"{'Mean Unmet':<12}"
     )
 
     for noise_scale, metrics in sensitivity_results.items():
         print(
-            f"{noise_scale:<12.2f}"
-            f"{metrics['total_carbon_gco2']:<15.2f}"
-            f"{metrics['wet_bulb_weighted_energy_c_kwh']:<15.2f}"
-            f"{metrics['unmet_energy_kwh']:<15.2f}"
+            f"{noise_scale:<10.2f}"
+            f"{metrics['mean_carbon_gco2']:<12.2f}"
+            f"{metrics['std_carbon_gco2']:<12.2f}"
+            f"{metrics['min_carbon_gco2']:<12.2f}"
+            f"{metrics['max_carbon_gco2']:<12.2f}"
+            f"{metrics['mean_wet_bulb_exposure_c_kwh']:<12.2f}"
+            f"{metrics['mean_unmet_energy_kwh']:<12.2f}"
         )
