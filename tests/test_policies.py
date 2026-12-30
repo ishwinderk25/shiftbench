@@ -1,6 +1,6 @@
 
 import pytest
-
+from shiftbench.policies import rolling_horizon
 from shiftbench.jobs import Job
 from shiftbench.policies import fifo, greedy, threshold
 
@@ -340,4 +340,59 @@ def test_policies_accept_valid_shared_inputs(policy):
     assert sum(allocation.values()) == pytest.approx(2)
     assert unmet == {"A": 0.0}
 
+
+# ROLLING-HORIZON TESTS
+
+
+def test_rolling_horizon_returns_valid_schedule():
+    job = make_job(deadline=3, energy=2, power=1)
+
+    forecasts = [
+        [300, 100, 50],
+        [300, 200, 10],
+        [300, 200, 50],
+    ]
+
+    allocation, unmet = rolling_horizon(
+        [job],
+        forecasts,
+        capacity_kwh=1,
+    )
+
+    assert sum(allocation.values()) == pytest.approx(2)
+    assert unmet == {"A": 0.0}
+
+
+def test_rolling_horizon_uses_updated_forecasts():
+    job = make_job(deadline=3, energy=1, power=1)
+
+    forecasts = [
+        [100, 10, 200],
+        [100, 200, 50],
+        [100, 200, 50],
+    ]
+
+    allocation, unmet = rolling_horizon(
+        [job],
+        forecasts,
+        capacity_kwh=1,
+    )
+
+    assert allocation == {("A", 2): pytest.approx(1)}
+    assert unmet == {"A": 0.0}
+
+
+def test_rolling_horizon_is_reproducible():
+    job = make_job(deadline=3, energy=2, power=1)
+
+    forecasts = [
+        [300, 100, 50],
+        [300, 200, 10],
+        [300, 200, 50],
+    ]
+
+    first = rolling_horizon([job], forecasts, 1)
+    second = rolling_horizon([job], forecasts, 1)
+
+    assert first == second
 
