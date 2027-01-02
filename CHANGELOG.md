@@ -6,7 +6,7 @@ All notable changes to ShiftBench are documented here.
 ## [0.1.0] - 2026-12-31
 
 ### Added
-- Five scheduling approaches: FIFO, Greedy, Threshold, Rolling Horizon, and an LP benchmark.
+- Four scheduling policies (FIFO, Greedy, Threshold, and Rolling Horizon), evaluated against an LP      benchmark.
 - Shared job and schedule validation.
 - Carbon-emissions and wet-bulb-related exposure metrics.
 - Synthetic workload and carbon-intensity experiment.
