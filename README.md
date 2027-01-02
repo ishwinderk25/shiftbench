@@ -19,7 +19,7 @@ The current workload is fixed. This release does not test how changing workload 
 
 ## Scheduling policies
 
-Five approaches are implemented:
+Four scheduling policies and one optimisation benchmark are implemented:
 
 - **FIFO:** schedules jobs in arrival order.
 - **Greedy:** assigns jobs to their cleanest eligible hours, using the actual carbon signal.
@@ -39,7 +39,7 @@ The baseline experiment uses three synthetic jobs over a four-hour scheduling ho
 | B | 1 | 4 | 2 | 1 |
 | C | 0 | 3 | 2 | 1 |
 
-Site capacity is 2 kWh per hour.
+The site's maximum power capacity is 2 kW.
 
 The carbon-intensity sequence is:
 
