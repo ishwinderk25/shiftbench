@@ -98,7 +98,7 @@ def create_workload():
 
 
 def run_experiment():
-    """Run all five scheduling policies on one synthetic workload."""
+    """Run four scheduling policies and one LP benchmark."""
 
     jobs, carbon_intensity, wet_bulb, capacity_kwh = create_workload()
 
