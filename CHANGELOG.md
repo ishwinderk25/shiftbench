@@ -11,7 +11,7 @@ All notable changes to ShiftBench are documented here.
 - Carbon-emissions and wet-bulb-related exposure metrics.
 - Synthetic workload and carbon-intensity experiment.
 - Reproducible carbon-forecast generation with configurable forecast uncertainty.
-- Forecast sensitivity experiment using 5,000 random seeds per noise level.
+- Forecast sensitivity experiments across four noise levels and 5,000 random seeds per noise level.
 - Automated regression and validation tests.
 - GitHub Actions workflow for testing and experiment execution.
 - Pinned Python dependencies.
