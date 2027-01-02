@@ -3,7 +3,7 @@
 
 All notable changes to ShiftBench are documented here.
 
-## [0.1.0] - 2026-12-31
+## [0.1.0] - 2027-01-02
 
 ### Added
 - Four scheduling policies (FIFO, Greedy, Threshold, and Rolling Horizon), evaluated against an LP      benchmark.
